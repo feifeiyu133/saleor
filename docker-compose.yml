@@ -1,0 +1,28 @@
+# DB / Redis 外置：从 .env 读取 DATABASE_URL / CACHE_URL / CELERY_BROKER_URL
+# 首次：docker compose run --rm api python manage.py migrate
+
+services:
+  api:
+    <<: &saleor
+      image: saleor-local
+      build: .
+      env_file: .env
+      restart: unless-stopped
+      volumes:
+        - saleor-media:/app/media
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *saleor
+    command: celery --app saleor.celeryconf:app worker -E --loglevel=info
+
+  scheduler:
+    <<: *saleor
+    # 全局只跑一个 beat
+    command: >
+      celery --app saleor.celeryconf:app beat
+      --scheduler saleor.schedulers.schedulers.DatabaseScheduler
+
+volumes:
+  saleor-media:
